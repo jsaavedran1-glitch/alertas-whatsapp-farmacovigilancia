@@ -10,7 +10,7 @@ Existe un proyecto hermano, "Bot Tecnovigilancia", con arquitectura idéntica pe
 
 ## Reglas de seguridad — NUNCA romper esto
 
-1. Nunca enviar mensajes de prueba al grupo de producción ("Nuevo SF-HDV-SyD-InterSalud"). Todas las pruebas van exclusivamente al grupo "PRUEBA BOT".
+1. Nunca enviar mensajes de prueba al grupo de producción ("Farmacovigilancia HDV", `120363427014560329@g.us` desde el 02/12/2026; antes "Nuevo SF-HDV-SyD-InterSalud"). Todas las pruebas van exclusivamente al grupo "PRUEBA BOT". Desde el 02/12/2026 `enviarEjemploAlGrupo()` y `enviarCasosReales()` solo registran el mensaje en seco (llaman a `enviarAlertaWhatsApp(mensaje, true)`).
 2. Antes de ejecutar cualquier función que envíe WhatsApp o correo real, verificar:
    - Qué chatId tiene configurado `GREENAPI_GROUP_CHATID` en ese momento.
    - Que el selector de función en la barra de herramientas del editor de Apps Script muestre exactamente la función que se va a ejecutar (tomar screenshot y confirmar antes de pulsar "Ejecutar" — el dropdown de Google a veces no cierra/commitea la selección con un solo clic).
@@ -64,4 +64,4 @@ Juan Pablo Saavedra — Químico Farmacéutico, Referente de Farmacovigilancia/T
 
 ## Pie de firma
 
-Todo mensaje de WhatsApp termina con `_Bot diseñado por el QF Juan Pablo Saavedra · Servicio Farmacéutico HDV_` (cursiva, mismo estilo que el bot de Alertas INVIMA), agregado en `enviarAlertaWhatsApp()`. Si se cambia el texto, actualizar también `test/pie-firma.js`.
+Todo mensaje de WhatsApp termina con `_Ecosistema de Vigilancia Digital del Servicio Farmacéutico HDV · Desarrollado por el QF Juan Pablo Saavedra_` (cursiva, mismo estilo que el bot de Alertas INVIMA), agregado en `enviarAlertaWhatsApp()`. Si se cambia el texto, actualizar también `test/pie-firma.js`.

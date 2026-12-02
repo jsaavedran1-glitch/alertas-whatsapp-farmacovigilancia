@@ -2,6 +2,16 @@
 
 Todas las fechas en hora de Colombia (America/Bogota).
 
+## [1.4.0] - 2026-12-02
+
+### Cambiado
+- Destino: `GREENAPI_GROUP_CHATID` pasa de "Nuevo SF-HDV-SyD-InterSalud" a "Farmacovigilancia HDV" (`120363427014560329@g.us`). Cambio solo de propiedad.
+- `notificarNuevaRespuesta()`: el correo se envía primero y el WhatsApp va en try/catch; si alguno falla se registra y se avisa por correo al primer destinatario ("FALLO DE ENVIO - Bot Farmacovigilancia"). Los destinatarios no cambian.
+- `enviarAlertaWhatsApp(mensaje, esPrueba)`: lanza error si faltan credenciales o si GREEN-API no responde HTTP 200; con `esPrueba = true` solo registra el mensaje en seco.
+- `enviarEjemploAlGrupo()` y `enviarCasosReales()` pasan a modo en seco (ya no envían al grupo de producción).
+- Pie vigente en el repo: "Ecosistema de Vigilancia Digital del Servicio Farmacéutico HDV · Desarrollado por el QF Juan Pablo Saavedra" (producción lo usaba desde el 20/10; el repo estaba desactualizado). `Codigo.gs` queda idéntico al código en producción (SHA-256 d822837077da…).
+- No se retiraron campos del mensaje (edad y diagnóstico se mantienen; pendiente de decisión).
+
 ## [1.3.0] - 2026-10-20
 
 ### Documentación (2026-10-21)

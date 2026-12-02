@@ -2,8 +2,25 @@ function notificarNuevaRespuesta(e) {
   var destinatarios = "direcciontecnica@hdv.gov.co,farmacoytecnosydvillavo@gmail.com,qfaseguramientodecalidad@gmail.com,qfasistencialvcio@syd.com.co";
   var asunto = "NUEVO CASO DE FARMACOVIGILANCIA";
   var mensaje = construirMensajeDesdeEvento(e);
-  enviarAlertaWhatsApp(mensaje);
-  MailApp.sendEmail(destinatarios, asunto, mensaje);
+  var fallos = [];
+  try {
+    MailApp.sendEmail(destinatarios, asunto, mensaje);
+  } catch (errCorreo) {
+    fallos.push("correo: " + errCorreo.message);
+  }
+  try {
+    enviarAlertaWhatsApp(mensaje);
+  } catch (errWa) {
+    fallos.push("WhatsApp: " + errWa.message);
+  }
+  if (fallos.length) {
+    Logger.log("FALLO DE ENVIO: " + fallos.join(" | "));
+    try {
+      MailApp.sendEmail(destinatarios.split(",")[0], "FALLO DE ENVIO - Bot Farmacovigilancia", fallos.join("\n"));
+    } catch (errAviso) {
+      Logger.log("No se pudo enviar el aviso de fallo: " + errAviso.message);
+    }
+  }
 }
 
 function construirMensajeDesdeEvento(e) {
@@ -30,23 +47,30 @@ function construirMensajeDesdeEvento(e) {
   return mensaje;
 }
 
-function enviarAlertaWhatsApp(mensaje) {
+function enviarAlertaWhatsApp(mensaje, esPrueba) {
+  if (esPrueba) {
+    Logger.log("[EN SECO - no se envia] " + mensaje);
+    return true;
+  }
   var props = PropertiesService.getScriptProperties();
   var idInstance = props.getProperty("GREENAPI_ID_INSTANCE");
   var apiToken = props.getProperty("GREENAPI_API_TOKEN");
   var chatId = props.getProperty("GREENAPI_GROUP_CHATID");
   if (!idInstance || !apiToken || !chatId) {
     Logger.log("Faltan credenciales de Green-API en Propiedades del script.");
-    return;
+    throw new Error("Faltan credenciales de Green-API en Propiedades del script.");
   }
   var firmaBot = props.getProperty("GREENAPI_BOT_LABEL") || "Bot Farmacovigilancia HDV";
-  var pieBot = "_Bot dise\u00f1ado por el QF Juan Pablo Saavedra \u00b7 Servicio Farmac\u00e9utico HDV_";
+  var pieBot = "_Ecosistema de Vigilancia Digital del Servicio Farmac\u00e9utico HDV \u00b7 Desarrollado por el QF Juan Pablo Saavedra_";
   var mensajeFirmado = "*" + firmaBot + "*" + String.fromCharCode(10) + String.fromCharCode(10) + mensaje + String.fromCharCode(10) + String.fromCharCode(10) + pieBot;
   var url = props.getProperty("GREENAPI_API_URL") + "/waInstance" + idInstance + "/sendMessage/" + apiToken;
   var payload = { chatId: chatId, message: mensajeFirmado };
   var options = { method: "post", contentType: "application/json", payload: JSON.stringify(payload), muteHttpExceptions: true };
   var response = UrlFetchApp.fetch(url, options);
-  Logger.log(response.getContentText());
+  Logger.log(response.getResponseCode() + " " + response.getContentText());
+  if (response.getResponseCode() !== 200) {
+    throw new Error("GREEN-API respondio HTTP " + response.getResponseCode());
+  }
 }
 
 function listarChatsGreenAPI() {
@@ -80,7 +104,7 @@ function testConstruccionMensaje() {
 
 function enviarEjemploAlGrupo() {
   var mensaje = construirMensajeDesdeEvento(eventoDePrueba());
-  enviarAlertaWhatsApp(mensaje);
+  enviarAlertaWhatsApp(mensaje, true);
 }
 
 function eventoCaso1() {
@@ -123,7 +147,7 @@ function enviarCasosReales() {
   var casos = [eventoCaso1(), eventoCaso5(), eventoCaso7()];
   for (var i = 0; i < casos.length; i++) {
     var mensaje = construirMensajeDesdeEvento(casos[i]);
-    enviarAlertaWhatsApp(mensaje);
+    enviarAlertaWhatsApp(mensaje, true);
     Utilities.sleep(2000);
   }
 }

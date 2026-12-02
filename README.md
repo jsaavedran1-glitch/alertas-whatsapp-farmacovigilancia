@@ -18,9 +18,9 @@ flowchart TD
     C --> D["notificarNuevaRespuesta(e)"]
     D --> E["construirMensajeDesdeEvento(e)<br/>toma 7 datos del caso de e.namedValues"]
     E --> F["enviarAlertaWhatsApp(mensaje)"]
-    F --> G["Agrega la firma arriba<br/>y el pie 'Bot diseñado por...' abajo"]
+    F --> G["Agrega la firma arriba<br/>y el pie 'Ecosistema de Vigilancia Digital...' abajo"]
     G --> H["Green-API sendMessage<br/>al grupo GREENAPI_GROUP_CHATID"]
-    H --> I["Grupo de WhatsApp<br/>Nuevo SF-HDV-SyD-InterSalud"]
+    H --> I["Grupo de WhatsApp<br/>Farmacovigilancia HDV"]
     E --> J["MailApp.sendEmail<br/>asunto NUEVO CASO DE FARMACOVIGILANCIA"]
     J --> K["Correo a 4 destinatarios<br/>institucionales"]
 
@@ -67,7 +67,7 @@ Estos títulos se verificaron contra el formulario el 2026-08-02 (ver `CHANGELOG
 🏥 Servicio donde Ocurrio el Evento: Urgencias
 📝 Descripcion del Evento: Hipotensión sintomática 30 minutos después de la administración
 
-_Bot diseñado por el QF Juan Pablo Saavedra · Servicio Farmacéutico HDV_
+_Ecosistema de Vigilancia Digital del Servicio Farmacéutico HDV · Desarrollado por el QF Juan Pablo Saavedra_
 ```
 
 ## Configuración (Propiedades del script)
@@ -88,7 +88,8 @@ Si falta alguna de las cuatro obligatorias, no se envía el WhatsApp (queda en e
 
 | Grupo | chatId | Uso |
 |---|---|---|
-| Nuevo SF-HDV-SyD-InterSalud | `120363426937928040@g.us` | **Producción** |
+| Farmacovigilancia HDV | `120363427014560329@g.us` | **Producción** (desde el 02/12/2026) |
+| Nuevo SF-HDV-SyD-InterSalud | `120363426937928040@g.us` | Retirado el 02/12/2026 |
 | PRUEBA BOT | `120363412506101174@g.us` | Pruebas |
 
 Para encontrar el chatId de un grupo sin riesgo de enviar nada, ejecutar `listarChatsGreenAPI()`: solo lee (`getChats`) y registra los grupos (`@g.us`) con su nombre.
@@ -107,8 +108,8 @@ Ya está creado en el proyecto: **Activadores → `notificarNuevaRespuesta` · D
 | `listarChatsGreenAPI()` | **No** | Lista los grupos visibles para la instancia |
 | `eventoDePrueba()`, `eventoCaso1()`, `eventoCaso5()`, `eventoCaso7()` | **No** | Datos de prueba (ficticios y de 3 casos históricos) |
 | `testConstruccionMensaje()` | **No** | Escribe en el registro el mensaje del caso ficticio |
-| `enviarEjemploAlGrupo()` | Sí | Envía el caso ficticio al grupo configurado |
-| `enviarCasosReales()` | Sí (3 mensajes) | Reenvía los 3 casos históricos; ya se usó para validar el formato, no repetir |
+| `enviarEjemploAlGrupo()` | No (en seco, desde 02/12/2026) | Registra el caso ficticio en el log sin enviarlo |
+| `enviarCasosReales()` | No (en seco, desde 02/12/2026) | Registra los 3 casos históricos en el log sin enviarlos |
 
 Antes de ejecutar cualquier función que envía, confirmar que `GREENAPI_GROUP_CHATID` apunta a PRUEBA BOT.
 
