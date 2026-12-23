@@ -1,6 +1,10 @@
 function notificarNuevaRespuesta(e) {
   var destinatarios = "direcciontecnica@hdv.gov.co,farmacoytecnosydvillavo@gmail.com,qfaseguramientodecalidad@gmail.com,qfasistencialvcio@syd.com.co";
   var asunto = "NUEVO CASO DE FARMACOVIGILANCIA";
+  if (!tieneRespuestas_(e)) {
+    Logger.log("Evento sin respuestas del formulario: no se envia nada.");
+    return;
+  }
   var mensaje = construirMensajeDesdeEvento(e);
   var fallos = [];
   try {
@@ -23,11 +27,91 @@ function notificarNuevaRespuesta(e) {
   }
 }
 
-function construirMensajeDesdeEvento(e) {
+// Preguntas del FOREAM que usa el aviso: primero el titulo del formulario actual y luego el del anterior.
+// La hoja conserva las columnas de las dos versiones y algunos titulos estan repetidos.
+var TITULOS_FOREAM = {
+  reportante: ["Nombre del reportante"],
+  profesion: ["Profesi\u00f3n del reportante"],
+  edad: ["Edad o fecha de nacimiento del paciente", "Edad del paciente en el momento del Evento Adverso A\u00f1os/Meses/D\u00edas"],
+  diagnostico: ["Diagn\u00f3stico principal del paciente", "Diagn\u00f3stico del paciente"],
+  medicamento: ["Medicamento sospechoso"],
+  via: ["V\u00eda de administraci\u00f3n"],
+  frecuencia: ["Frecuencia de administraci\u00f3n"],
+  medicamentoAnterior: ["Medicamentos sospechosos junto a la v\u00eda de administraci\u00f3n (IV, SC, IM, etc.) y frecuencia de administraci\u00f3n de los medicamentos formulados (6, 8, 12 H, dosis \u00fanica o cada cu\u00e1ntos d\u00edas)."],
+  servicio: ["Servicio donde ocurri\u00f3 el evento", "Servicio donde ocurri\u00f3 el evento adverso"],
+  descripcion: ["Qu\u00e9 pas\u00f3", "Descripci\u00f3n an\u00e1lisis del evento adverso"]
+};
+
+function normalizarTitulo_(titulo) {
+  return String(titulo).normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+// { titulo normalizado: [respuestas no vacias] }
+function respuestasPorTitulo_(e) {
   var valores = (e && e.namedValues) ? e.namedValues : {};
-  function campo(nombre) {
-    return (valores[nombre] && valores[nombre][0]) ? valores[nombre][0] : "-";
+  var respuestas = {};
+  Object.keys(valores).forEach(function(titulo) {
+    var clave = normalizarTitulo_(titulo);
+    var lista = [].concat(valores[titulo]).map(function(v) {
+      return (v === null || v === undefined) ? "" : String(v).trim();
+    }).filter(String);
+    respuestas[clave] = (respuestas[clave] || []).concat(lista);
+  });
+  return respuestas;
+}
+
+// Primera respuesta no vacia entre los titulos dados, o "" si no hay.
+function leerRespuesta_(respuestas, titulos) {
+  for (var i = 0; i < titulos.length; i++) {
+    var lista = respuestas[normalizarTitulo_(titulos[i])];
+    if (lista && lista.length) return lista[0];
   }
+  return "";
+}
+
+// Google a veces dispara el activador con solo la marca temporal; ejecutar la funcion a mano llega sin evento.
+function tieneRespuestas_(e) {
+  var respuestas = respuestasPorTitulo_(e);
+  return Object.keys(respuestas).some(function(titulo) {
+    return respuestas[titulo].length > 0 && titulo !== "marca temporal" && titulo !== "direcci\u00f3n de correo electr\u00f3nico";
+  });
+}
+
+// La pregunta admite edad o fecha de nacimiento. La fecha identifica al paciente: al aviso solo sale la edad.
+// Lo que no se reconoce como edad (fecha incompleta, anio suelto, posible documento) sale como "ver formulario".
+function edadSinFecha_(texto, hoy) {
+  var t = String(texto || "").trim();
+  var bajo = t.toLowerCase();
+  var MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  var MES = "(ene(?:ro)?|feb(?:rero)?|mar(?:zo)?|abr(?:il)?|mayo?|jun(?:io)?|jul(?:io)?|ago(?:sto)?|sep(?:t|tiembre)?|oct(?:ubre)?|nov(?:iembre)?|dic(?:iembre)?)";
+  var SEP = "\\s*[\\/.\\- ]\\s*";
+  var a, m, d, f;
+  if ((f = bajo.match(new RegExp("(?:^|\\D)(\\d{4})" + SEP + "(\\d{1,2})" + SEP + "(\\d{1,2})(?!\\d)")))) {
+    a = +f[1]; m = +f[2]; d = +f[3];
+  } else if ((f = bajo.match(new RegExp("(?:^|\\D)(\\d{1,2})" + SEP + "(\\d{1,2})" + SEP + "(\\d{4}|\\d{2})(?!\\d)")))) {
+    d = +f[1]; m = +f[2]; a = +f[3];
+  } else if ((f = bajo.match(new RegExp("(?:^|\\D)(\\d{1,2})[\\s\\/.\\-]*(?:de\\s+)?" + MES + "[\\s\\/.,\\-]+(?:del?\\s+)?(\\d{4})(?!\\d)")))) {
+    d = +f[1]; m = MESES.indexOf(f[2].slice(0, 3)) + 1; a = +f[3];
+  } else {
+    return (/\d{4}|\d\s*\//.test(bajo) || new RegExp("(?:^|[^a-z])" + MES + "(?![a-z])").test(bajo)) ? "ver formulario" : t;
+  }
+  hoy = hoy || new Date();
+  if (a < 100) a += (a > hoy.getFullYear() % 100) ? 1900 : 2000;
+  var nacio = new Date(a, m - 1, d);
+  var dias = Math.round((new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()) - nacio) / 86400000);
+  var meses = (hoy.getFullYear() - a) * 12 + hoy.getMonth() - (m - 1) - (hoy.getDate() < d ? 1 : 0);
+  if (nacio.getMonth() !== m - 1 || nacio.getDate() !== d || dias < 0 || meses > 1440) return "ver formulario";
+  if (meses >= 24) return Math.floor(meses / 12) + " a\u00f1os";
+  if (meses >= 1) return meses + (meses === 1 ? " mes" : " meses");
+  return dias + (dias === 1 ? " d\u00eda" : " d\u00edas");
+}
+
+function construirMensajeDesdeEvento(e) {
+  var respuestas = respuestasPorTitulo_(e);
+  function campo(nombre) {
+    return leerRespuesta_(respuestas, TITULOS_FOREAM[nombre]);
+  }
+  var medicamento = [campo("medicamento"), campo("via"), campo("frecuencia")].filter(String).join(" - ") || campo("medicamentoAnterior");
   var emojiAlerta = String.fromCodePoint(0x1F6A8);
   var emojiPersona = String.fromCodePoint(0x1F464);
   var emojiProfesion = String.fromCodePoint(0x1F393);
@@ -37,13 +121,13 @@ function construirMensajeDesdeEvento(e) {
   var emojiServicio = String.fromCodePoint(0x1F3E5);
   var emojiDescripcion = String.fromCodePoint(0x1F4DD);
   var mensaje = emojiAlerta + " NUEVO CASO DE FARMACOVIGILANCIA " + emojiAlerta + String.fromCharCode(10) + String.fromCharCode(10) +
-    emojiPersona + " Nombre del Reportante: " + campo("Nombre del reportante") + String.fromCharCode(10) +
-    emojiProfesion + " Profesion del Reportante: " + campo("Profesión del reportante") + String.fromCharCode(10) +
-    emojiEdad + " Edad del Paciente: " + campo("Edad del paciente en el momento del Evento Adverso Años/Meses/Días") + String.fromCharCode(10) +
-    emojiDiagnostico + " Diagnostico del Paciente: " + campo("Diagnóstico del paciente") + String.fromCharCode(10) +
-    emojiMedicamento + " Medicamento Sospechoso (via / frecuencia): " + campo("Medicamentos sospechosos junto a la vía de administración (IV, SC, IM, etc.) y frecuencia de administración de los medicamentos formulados (6, 8, 12 H, dosis única o cada cuántos días).") + String.fromCharCode(10) +
-    emojiServicio + " Servicio donde Ocurrio el Evento: " + campo("Servicio donde ocurrió el evento adverso") + String.fromCharCode(10) +
-    emojiDescripcion + " Descripcion del Evento: " + campo("Descripción análisis del evento adverso");
+    emojiPersona + " Nombre del Reportante: " + (campo("reportante") || "-") + String.fromCharCode(10) +
+    emojiProfesion + " Profesion del Reportante: " + (campo("profesion") || "-") + String.fromCharCode(10) +
+    emojiEdad + " Edad del Paciente: " + (edadSinFecha_(campo("edad")) || "-") + String.fromCharCode(10) +
+    emojiDiagnostico + " Diagnostico del Paciente: " + (campo("diagnostico") || "-") + String.fromCharCode(10) +
+    emojiMedicamento + " Medicamento Sospechoso (via / frecuencia): " + (medicamento || "-") + String.fromCharCode(10) +
+    emojiServicio + " Servicio donde Ocurrio el Evento: " + (campo("servicio") || "-") + String.fromCharCode(10) +
+    emojiDescripcion + " Descripcion del Evento: " + (campo("descripcion") || "-");
   return mensaje;
 }
 
@@ -51,6 +135,10 @@ function enviarAlertaWhatsApp(mensaje, esPrueba) {
   if (esPrueba) {
     Logger.log("[EN SECO - no se envia] " + mensaje);
     return true;
+  }
+  if (!mensaje) {
+    Logger.log("Sin mensaje: no se envia nada.");
+    return false;
   }
   var props = PropertiesService.getScriptProperties();
   var idInstance = props.getProperty("GREENAPI_ID_INSTANCE");
@@ -66,10 +154,19 @@ function enviarAlertaWhatsApp(mensaje, esPrueba) {
   var url = props.getProperty("GREENAPI_API_URL") + "/waInstance" + idInstance + "/sendMessage/" + apiToken;
   var payload = { chatId: chatId, message: mensajeFirmado };
   var options = { method: "post", contentType: "application/json", payload: JSON.stringify(payload), muteHttpExceptions: true };
-  var response = UrlFetchApp.fetch(url, options);
+  var response = pedirGreenApi_(url, options, apiToken);
   Logger.log(response.getResponseCode() + " " + response.getContentText());
   if (response.getResponseCode() !== 200) {
     throw new Error("GREEN-API respondio HTTP " + response.getResponseCode());
+  }
+}
+
+// Un error de conexion trae la URL completa, que incluye el token: se oculta antes de registrarlo o avisarlo.
+function pedirGreenApi_(url, opciones, token) {
+  try {
+    return UrlFetchApp.fetch(url, opciones);
+  } catch (errRed) {
+    throw new Error("GREEN-API sin respuesta: " + String(errRed.message).split(token).join("[oculto]"));
   }
 }
 
@@ -78,7 +175,7 @@ function listarChatsGreenAPI() {
   var idInstance = props.getProperty("GREENAPI_ID_INSTANCE");
   var apiToken = props.getProperty("GREENAPI_API_TOKEN");
   var url = props.getProperty("GREENAPI_API_URL") + "/waInstance" + idInstance + "/getChats/" + apiToken;
-  var response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+  var response = pedirGreenApi_(url, { muteHttpExceptions: true }, apiToken);
   var chats = JSON.parse(response.getContentText());
   chats.forEach(function(c) {
     if (String(c.id).indexOf("@g.us") > -1) Logger.log((c.name || "(sin nombre)") + " -> " + c.id);
@@ -87,13 +184,15 @@ function listarChatsGreenAPI() {
 
 function eventoDePrueba() {
   return { namedValues: {
-    "Nombre del reportante": ["Juan Perez"],
-    "Profesión del reportante": ["Enfermero Jefe"],
-    "Edad del paciente en el momento del Evento Adverso Años/Meses/Días": ["45 anios"],
-    "Diagnóstico del paciente": ["Hipertension arterial"],
-    "Medicamentos sospechosos junto a la vía de administración (IV, SC, IM, etc.) y frecuencia de administración de los medicamentos formulados (6, 8, 12 H, dosis única o cada cuántos días).": ["Losartan - Oral - cada 12 horas"],
-    "Servicio donde ocurrió el evento adverso": ["Urgencias"],
-    "Descripción análisis del evento adverso": ["Paciente presento hipotension sintomatica 30 minutos despues de la administracion del medicamento."]
+    "Servicio donde ocurri\u00f3 el evento": ["Urgencias"],
+    "Medicamento sospechoso": ["Losart\u00e1n 50 mg"],
+    "V\u00eda de administraci\u00f3n": ["Oral"],
+    "Frecuencia de administraci\u00f3n": ["Cada 12 horas"],
+    "Qu\u00e9 pas\u00f3": ["Hipotensi\u00f3n sintom\u00e1tica 30 minutos despu\u00e9s de la administraci\u00f3n."],
+    "Edad o fecha de nacimiento del paciente": ["45 a\u00f1os"],
+    "Diagn\u00f3stico principal del paciente": ["Hipertensi\u00f3n arterial"],
+    "Nombre del reportante": ["", "Nombre de ejemplo"],
+    "Profesi\u00f3n del reportante": ["", "Enfermero jefe"]
   } };
 }
 
@@ -109,7 +208,7 @@ function enviarEjemploAlGrupo() {
 
 function eventoCaso1() {
   return { namedValues: {
-    "Nombre del reportante": ["CAMILO ARTURO MORALES HERNANDEZ"],
+    "Nombre del reportante": ["(reportante)"],
     "Profesión del reportante": ["ENFERMERO"],
     "Edad del paciente en el momento del Evento Adverso Años/Meses/Días": ["-"],
     "Diagnóstico del paciente": ["ECV TROMBOLIZADO"],
@@ -121,7 +220,7 @@ function eventoCaso1() {
 
 function eventoCaso5() {
   return { namedValues: {
-    "Nombre del reportante": ["Esteban aguilar"],
+    "Nombre del reportante": ["(reportante)"],
     "Profesión del reportante": ["Anestesiolgo"],
     "Edad del paciente en el momento del Evento Adverso Años/Meses/Días": ["-"],
     "Diagnóstico del paciente": ["Emabarazo a termino"],
@@ -133,7 +232,7 @@ function eventoCaso5() {
 
 function eventoCaso7() {
   return { namedValues: {
-    "Nombre del reportante": ["ARNULFO AGUIRRE VARGAS"],
+    "Nombre del reportante": ["(reportante)"],
     "Profesión del reportante": ["MEDICO GENERAL"],
     "Edad del paciente en el momento del Evento Adverso Años/Meses/Días": ["-"],
     "Diagnóstico del paciente": ["TROMBOCITOPENIA (D691)"],

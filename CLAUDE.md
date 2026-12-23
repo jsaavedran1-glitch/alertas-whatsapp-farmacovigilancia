@@ -38,7 +38,9 @@ El editor web de GitHub ("Add file → Create new file") tiene sus propias tramp
 
 ## Convenciones de datos (formulario/hoja de cálculo)
 
-- Los nombres de campo en `e.namedValues` deben coincidir carácter por carácter con los encabezados de columna de la hoja de respuestas (incluyendo tildes y puntuación).
+- Las preguntas que usa el aviso están en `TITULOS_FOREAM` (`Codigo.gs`): primero el título del formulario actual y luego el del anterior. Deben coincidir con los encabezados de la hoja de respuestas (tildes y puntuación incluidas; mayúsculas y espacios no importan). Si el formulario cambia, agregar el título nuevo al comienzo de su lista y actualizar `test/dry-run.js`.
+- La hoja conserva las columnas de los dos formularios y algunos encabezados están repetidos: `namedValues` puede traer varios valores por título y el primero puede venir vacío.
+- La edad puede venir como fecha de nacimiento: siempre pasar por `edadSinFecha_()`. Iniciales, tipo y número de identificación no van en el aviso.
 - Para navegar celdas en Google Sheets sin riesgo de sobrescribir contenido, usar el Cuadro de nombres (Name Box, ej. escribir `AE8` + Enter) en vez de hacer clic directo en la grilla.
 - Si aparece un banner de "nombre de columna duplicado" en la hoja, puede ser un artefacto residual de una operación anterior — verificar con una captura de pantalla fresca antes de asumir que hay corrupción real.
 
@@ -46,11 +48,11 @@ El editor web de GitHub ("Add file → Create new file") tiene sus propias tramp
 
 1. Nombre del reportante
 2. Profesión del reportante
-3. Edad del paciente en el momento del Evento Adverso (Años/Meses/Días)
-4. Diagnóstico del paciente
-5. Medicamentos sospechosos junto a la vía de administración y frecuencia de administración
-6. Servicio donde ocurrió el evento adverso
-7. Descripción/análisis del evento adverso
+3. Edad del paciente (nunca la fecha de nacimiento)
+4. Diagnóstico principal del paciente
+5. Medicamento sospechoso, vía y frecuencia de administración
+6. Servicio donde ocurrió el evento
+7. Descripción del evento ("Qué pasó")
 
 El mensaje no incluye enlace a la hoja de cálculo (se removió a pedido explícito del usuario) y usa emojis vía `String.fromCodePoint()` (no caracteres literales) para evitar corrupción de codificación al escribir en el editor.
 

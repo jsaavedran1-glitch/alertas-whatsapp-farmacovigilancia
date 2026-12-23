@@ -2,6 +2,21 @@
 
 Todas las fechas en hora de Colombia (America/Bogota).
 
+## [1.5.0] - 2026-12-23
+
+### Corregido
+- El formulario FOREAM cambió sus preguntas y el bot seguía leyendo los títulos anteriores: el siguiente aviso habría salido con edad, diagnóstico, medicamento, servicio y descripción en `-`. Ahora `TITULOS_FOREAM` lee las preguntas actuales y, si vienen vacías, las anteriores. El formato del mensaje no cambia.
+- `Nombre del reportante` y `Profesión del reportante` están repetidas en la hoja: se toma la primera respuesta no vacía.
+
+### Agregado
+- `edadSinFecha_()`: la pregunta actual admite edad o fecha de nacimiento; al aviso solo sale la edad.
+- Un evento sin respuestas (o la función ejecutada a mano) no envía correo ni WhatsApp, y `enviarAlertaWhatsApp()` sin mensaje tampoco.
+- El token de Green-API se oculta en los errores de conexión.
+- `test/dry-run.js` carga el `Codigo.gs` real (10 pruebas).
+
+### Cambiado
+- Los tres casos históricos ya no llevan el nombre de quien reportó; `eventoDePrueba()` usa las preguntas actuales.
+
 ## [1.4.0] - 2026-12-02
 
 ### Cambiado

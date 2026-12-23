@@ -32,25 +32,29 @@ flowchart TD
 Paso a paso:
 
 1. **Llega un reporte.** Al enviarse el formulario, Google agrega una fila a la hoja y dispara el activador instalable "Al enviar el formulario", que llama a `notificarNuevaRespuesta(e)`. No hay ningún proceso por reloj.
-2. **Se arma el mensaje.** `construirMensajeDesdeEvento(e)` toma de `e.namedValues` las 7 respuestas de la tabla de abajo. `campo(nombre)` busca el título **exacto** de la pregunta; si no lo encuentra o viene vacío, muestra `-`.
-3. **WhatsApp.** `enviarAlertaWhatsApp()` lee las credenciales de Propiedades del script, pone la firma en negrita arriba (`Bot Farmacovigilancia HDV` o lo que diga `GREENAPI_BOT_LABEL`) y el pie en cursiva abajo, y hace un `POST` a `sendMessage` de Green-API hacia el grupo.
-4. **Correo.** Después envía el mismo texto, sin firma ni pie, con `MailApp.sendEmail` a los destinatarios fijos del código (dirección técnica y químicos farmacéuticos).
+2. **Se arma el mensaje.** Si el evento llega sin respuestas (Google a veces dispara el activador con solo la marca temporal), no se envía nada. `construirMensajeDesdeEvento(e)` toma de `e.namedValues` los 7 datos de la tabla de abajo: busca la pregunta del formulario actual y, si viene vacía, la del anterior (`TITULOS_FOREAM`). Las mayúsculas y los espacios del título no importan. Un dato sin respuesta sale como `-`.
+3. **Correo.** Envía el texto, sin firma ni pie, con `MailApp.sendEmail` a los destinatarios fijos del código (dirección técnica y químicos farmacéuticos).
+4. **WhatsApp.** `enviarAlertaWhatsApp()` lee las credenciales de Propiedades del script, pone la firma en negrita arriba (`Bot Farmacovigilancia HDV` o lo que diga `GREENAPI_BOT_LABEL`) y el pie en cursiva abajo, y hace un `POST` a `sendMessage` de Green-API hacia el grupo.
 
-> Si la llamada a Green-API lanza una excepción (por ejemplo, sin conexión), la ejecución se detiene y el correo de ese caso no sale. Los errores HTTP (como 466) no la detienen: quedan en el registro y el correo sí sale.
+> Si falla uno de los dos envíos, el otro sale igual y llega un correo "FALLO DE ENVIO - Bot Farmacovigilancia" al primer destinatario. El token de Green-API nunca aparece en ese aviso ni en el registro.
 
 ### Datos del mensaje
 
-| En el mensaje | Pregunta del formulario (título exacto) |
-|---|---|
-| 👤 Nombre del Reportante | `Nombre del reportante` |
-| 🎓 Profesión del Reportante | `Profesión del reportante` |
-| 🎂 Edad del Paciente | `Edad del paciente en el momento del Evento Adverso Años/Meses/Días` |
-| 📋 Diagnóstico del Paciente | `Diagnóstico del paciente` |
-| 💊 Medicamento Sospechoso (vía / frecuencia) | `Medicamentos sospechosos junto a la vía de administración (IV, SC, IM, etc.) y frecuencia de administración de los medicamentos formulados (6, 8, 12 H, dosis única o cada cuántos días).` |
-| 🏥 Servicio donde Ocurrió el Evento | `Servicio donde ocurrió el evento adverso` |
-| 📝 Descripción del Evento | `Descripción análisis del evento adverso` |
+| En el mensaje | Pregunta del formulario actual | Pregunta del formulario anterior |
+|---|---|---|
+| 👤 Nombre del Reportante | `Nombre del reportante` (opcional) | igual |
+| 🎓 Profesión del Reportante | `Profesión del reportante` (opcional) | igual |
+| 🎂 Edad del Paciente | `Edad o fecha de nacimiento del paciente` | `Edad del paciente en el momento del Evento Adverso Años/Meses/Días` |
+| 📋 Diagnóstico del Paciente | `Diagnóstico principal del paciente` (opcional) | `Diagnóstico del paciente` |
+| 💊 Medicamento Sospechoso (vía / frecuencia) | `Medicamento sospechoso` + `Vía de administración` + `Frecuencia de administración` | `Medicamentos sospechosos junto a la vía de administración (IV, SC, IM, etc.) y frecuencia de administración de los medicamentos formulados (6, 8, 12 H, dosis única o cada cuántos días).` |
+| 🏥 Servicio donde Ocurrió el Evento | `Servicio donde ocurrió el evento` | `Servicio donde ocurrió el evento adverso` |
+| 📝 Descripción del Evento | `Qué pasó` | `Descripción análisis del evento adverso` |
 
-Estos títulos se verificaron contra el formulario el 2026-08-02 (ver `CHANGELOG.md`). Si alguien edita el texto de una pregunta, ese dato empezará a salir como `-` sin ningún error: hay que actualizar el nombre en `campo("...")`.
+Estos títulos se verificaron contra el formulario y los encabezados de la hoja el 2026-12-23 (ver `CHANGELOG.md`). Si alguien edita el texto de una pregunta, ese dato empezará a salir como `-` sin ningún error: hay que agregar el título nuevo al comienzo de su lista en `TITULOS_FOREAM`.
+
+La hoja conserva las columnas de los dos formularios, así que `Nombre del reportante` y `Profesión del reportante` están repetidas: el bot toma la primera respuesta no vacía.
+
+La pregunta de edad también admite la fecha de nacimiento, que identifica al paciente y no debe salir en el aviso. `edadSinFecha_()` la convierte en edad (días, meses hasta los 23 y luego años). Lo que no reconoce como edad sale como `ver formulario`.
 
 ### Ejemplo (datos ficticios)
 
@@ -102,11 +106,11 @@ Ya está creado en el proyecto: **Activadores → `notificarNuevaRespuesta` · D
 
 | Función | ¿Envía algo? | Uso |
 |---|---|---|
-| `notificarNuevaRespuesta(e)` | Sí (WhatsApp + correo) | La llama el activador. No ejecutarla a mano: sin `e` envía al grupo y por correo un caso con todos los datos en `-` |
+| `notificarNuevaRespuesta(e)` | Sí (WhatsApp + correo) | La llama el activador. Ejecutada a mano, sin `e`, no envía nada |
 | `construirMensajeDesdeEvento(e)` | **No** | Arma el texto del mensaje |
 | `enviarAlertaWhatsApp(mensaje)` | Sí | Envío a Green-API con firma y pie |
 | `listarChatsGreenAPI()` | **No** | Lista los grupos visibles para la instancia |
-| `eventoDePrueba()`, `eventoCaso1()`, `eventoCaso5()`, `eventoCaso7()` | **No** | Datos de prueba (ficticios y de 3 casos históricos) |
+| `eventoDePrueba()`, `eventoCaso1()`, `eventoCaso5()`, `eventoCaso7()` | **No** | Datos de prueba (ficticios, con las preguntas del formulario actual, y de 3 casos históricos sin el nombre de quien reportó) |
 | `testConstruccionMensaje()` | **No** | Escribe en el registro el mensaje del caso ficticio |
 | `enviarEjemploAlGrupo()` | No (en seco, desde 02/12/2026) | Registra el caso ficticio en el log sin enviarlo |
 | `enviarCasosReales()` | No (en seco, desde 02/12/2026) | Registra los 3 casos históricos en el log sin enviarlos |
@@ -126,7 +130,7 @@ Al pegar texto con tildes o emojis, el editor a veces los daña. Los textos nuev
 ## Pruebas locales (sin red ni credenciales)
 
 ```bash
-node test/dry-run.js     # formato del mensaje (reconstruye construirMensajeDesdeEvento en Node)
+node test/dry-run.js     # carga el Codigo.gs real: datos de los dos formularios, edad, evento vacío y fallos de envío
 node test/pie-firma.js   # carga el Codigo.gs real y verifica que el mensaje termine con el pie
 ```
 
